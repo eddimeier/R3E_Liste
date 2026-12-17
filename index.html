@@ -52,6 +52,19 @@ td a:hover{text-decoration:underline}
 .class-card .livery-img-wrap{position:relative}
 .class-card .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .class-card .logo{position:absolute;top:8px;left:8px;z-index:1;width:auto;height:auto;max-height:72px;max-width:45%;object-fit:contain;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))}
+
+/* Rennserien: Logo, Flagge, aufklappbare Details */
+.slogo{width:40px;height:40px;object-fit:contain;display:block;border-radius:6px;background:#fff;padding:3px}
+.slogo.ini{display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:13px;color:var(--mut);padding:0}
+.land{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.land .flag{height:18px;width:auto;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.15);display:inline-block}
+.land .globe{font-size:18px;line-height:1}
+.chev{color:var(--mut);width:28px;text-align:center}
+.chev span{display:inline-block;transition:transform .15s}
+.srow.open .chev span{transform:rotate(180deg)}
+.sdetail td{background:var(--card);padding:12px 10px 14px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.dl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -200,6 +213,63 @@ const R3E_DATA=[
   {Bereich:'Leaderboards',Beschreibung:'Globale Bestenlisten für alle Fahrzeugklassen und Strecken.',Link:'https://game.raceroom.com/leaderboard/'},
   {Bereich:'Store',Beschreibung:'Offizieller RaceRoom Store für Fahrzeuge, Strecken, Pakete und vRP.',Link:'https://game.raceroom.com/store/'}
 ];
+
+const OPEN=new Set();
+const REGION_FLAGS={
+  'Benelux':['nl','be','lu'],
+  'Großbritannien':['gb'],
+  'Frankreich':['fr'],
+  'Spanien & Portugal':['es','pt'],
+  'Deutschland':['de'],
+  'Österreich':['at'],
+  'Zentraleuropa (FIA CEZ)':['at','cz','sk','hu'],
+  'Japan':['jp'],
+  'China':['cn'],
+  'Asien / Südostasien':['my','th','id'],
+  'Nordamerika':['us'],
+  'Europa (Markenpokal)':['eu']
+};
+function flagsHTML(region){
+  const f=REGION_FLAGS[region];
+  if(!f)return '<span class="globe" title="International">🌍</span>';
+  return f.map(cc=>`<img class="flag" src="https://flagcdn.com/w40/${cc}.png" srcset="https://flagcdn.com/w80/${cc}.png 2x" alt="${cc.toUpperCase()}" loading="lazy" onerror="this.style.display='none'">`).join('');
+}
+function seriesLogo(r){
+  let host='';
+  try{host=new URL(r.Link).hostname}catch(e){}
+  const src=r._logo||(host?`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`:'');
+  const ini=esc(String(r.Serie).split(/[\s(\/]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());
+  const badge=`<span class="slogo ini">${ini}</span>`;
+  return src?`<img class="slogo" src="${esc(src)}" alt="" data-i="${ini}" loading="lazy" onerror="iniBadge(this)">`:badge;
+}
+function iniBadge(el){
+  const b=document.createElement('span');
+  b.className='slogo ini';
+  b.textContent=el.dataset.i||'';
+  el.replaceWith(b);
+}
+function seriesDetail(r){
+  const label=String(r.Link).replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
+  const item=(t,v)=>v?`<div><div class="dl">${t}</div><div>${esc(v)}</div></div>`:'';
+  return `<div class="dgrid">${item('Fahrzeuge',r.Fahrzeuge)}${item('Strecken',r.Strecken)}${item('Hinweis',r.Hinweis)}<div><div class="dl">Link</div><div><a href="${esc(r.Link)}" target="_blank" rel="noopener">${esc(label)}</a></div></div></div>`;
+}
+function drawSeries(){
+  const arrow=k=>sortKey===k?(sortDir>0?' ▲':' ▼'):'';
+  $('thead').innerHTML=`<tr><th></th><th data-c="Serie">Serie${arrow('Serie')}</th><th data-c="Region">Land${arrow('Region')}</th><th data-c="Kategorie">Kategorie${arrow('Kategorie')}</th><th></th></tr>`;
+  $('tbody').innerHTML=view.map(r=>{
+    const o=OPEN.has(r.Serie);
+    return `<tr class="clickable srow${o?' open':''}" data-s="${esc(r.Serie)}"><td>${seriesLogo(r)}</td><td><strong>${esc(r.Serie)}</strong></td><td><span class="land">${flagsHTML(r.Region)}<span>${esc(r.Region)}</span></span></td><td>${esc(r.Kategorie)}</td><td class="chev"><span>▾</span></td></tr><tr class="sdetail"${o?'':' hidden'}><td></td><td colspan="4">${seriesDetail(r)}</td></tr>`;
+  }).join('');
+  $('tbody').onclick=e=>{
+    if(e.target.closest('a'))return;
+    const tr=e.target.closest('tr.srow');
+    if(!tr)return;
+    const k=tr.dataset.s;
+    if(OPEN.has(k))OPEN.delete(k);else OPEN.add(k);
+    tr.classList.toggle('open',OPEN.has(k));
+    tr.nextElementSibling.hidden=!OPEN.has(k);
+  };
+}
 
 function initTabs(){
   $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}">${v}</button>`).join('');
@@ -357,7 +427,7 @@ function buildFilters(all){
   if(tab==='manufacturers')h+=opts(all.map(r=>r.Hersteller),F.man,{k:'man',t:'Alle Hersteller'});
   if(tab==='classes')h+=opts(all.map(r=>r.Klasse),F.cls,{k:'cls',t:'Alle Klassen'});
   if(tab==='tracks')h+=opts(all.map(r=>r.Ort),F.trk,{k:'trk',t:'Alle Orte'});
-  if(tab==='series')h+=opts(all.map(r=>r.Region),F.reg,{k:'reg',t:'Alle Regionen'})+opts(all.map(r=>r.Kategorie),F.cat,{k:'cat',t:'Alle Kategorien'});
+  if(tab==='series')h+=opts(all.map(r=>r.Region),F.reg,{k:'reg',t:'Alle Länder'})+opts(all.map(r=>r.Kategorie),F.cat,{k:'cat',t:'Alle Kategorien'});
   h+=`<button class="btn" type="button" id="resetFilters">Filter zurücksetzen</button>`;
   $('filters').innerHTML=h;
   $('resetFilters').onclick=()=>{
@@ -432,6 +502,7 @@ function draw(all){
   } else {
     $('tbody').onclick=null;
   }
+  if(tab==='series')drawSeries();
   $('count').textContent=view.length+' Einträge';
 
   // Strecken: Kachelansicht statt Tabelle
