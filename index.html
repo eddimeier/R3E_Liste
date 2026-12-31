@@ -75,6 +75,43 @@ td a:hover{text-decoration:underline}
 .series-card .flags .flag{height:16px;width:auto;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.5);display:block}
 .series-card .flags .globe{font-size:18px;line-height:1}
 .sdetail-box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px}
+
+
+/* Dedi_Server */
+#dedi{display:none}
+body.dedi-mode #dedi{display:block}
+body.dedi-mode #filters,body.dedi-mode #count,body.dedi-mode #trackgrid,body.dedi-mode #tblwrap,body.dedi-mode #gallery,body.dedi-mode #csv{display:none!important}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.dd-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.dd-msg{color:var(--mut);margin:0 0 14px;min-height:1.4em}
+.dd-msg.err{color:#ff8a8a}
+.dd-sec{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:16px}
+.dd-sec h2{font-size:15px;margin:0 0 12px;font-weight:600}
+.dd-sec h3{font-size:13px;margin:14px 0 8px;color:var(--mut);font-weight:600}
+.dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.dd-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+.dd-f input,.dd-f select{min-width:0;width:100%}
+.dd-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.dd-row input,.dd-row select{min-width:0}
+.dd-trk{border:1px solid var(--line);border-radius:6px;margin-bottom:8px;background:#090a0c}
+.dd-trk summary{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer}
+.dd-trk summary img{width:48px;height:48px;object-fit:contain;background:var(--card);border-radius:4px}
+.dd-trk summary .nm{flex:1;min-width:0}
+.dd-trk summary .nm small{color:var(--mut);display:block}
+.dd-trk .btn{padding:4px 10px}
+.dd-sess{border-collapse:collapse;margin:6px 10px 10px;width:auto}
+.dd-sess th,.dd-sess td{padding:4px 8px;border-bottom:1px solid var(--line);position:static;cursor:default;white-space:nowrap}
+.dd-sess input{min-width:0;width:90px}
+.dd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#090a0c;border-radius:999px;padding:3px 6px 3px 4px;font-size:12px}
+.chip img{width:34px;height:22px;object-fit:contain;background:var(--card);border-radius:10px}
+.chip button{border:0;background:none;color:var(--mut);cursor:pointer;font:inherit;padding:0 4px}
+.chip button:hover{color:var(--acc)}
+.dd-carlist{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:10px}
+.dd-car{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.dd-car:hover{background:#090a0c}
+.dd-car small{color:var(--mut);margin-left:auto}
+#dd-trksel{width:100%;max-width:560px;min-width:0}
 </style>
 </head>
 <body>
@@ -82,6 +119,8 @@ td a:hover{text-decoration:underline}
   <h1>RaceRoom Daten</h1>
   <span class="info" id="status">Lade Daten …</span>
   <label class="btn">JSON-Datei wählen<input type="file" id="file" accept=".json" hidden></label>
+  <label class="btn">Rennserien.csv wählen<input type="file" id="csvfile" accept=".csv,text/csv" hidden></label>
+  <span class="info" id="serstatus"></span>
   <button class="btn" id="csv">CSV exportieren</button>
 </header>
 <main>
@@ -91,6 +130,7 @@ td a:hover{text-decoration:underline}
   <div id="trackgrid"></div>
   <div class="wrap" id="tblwrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
   <div id="gallery"></div>
+  <div id="dedi"></div>
 </main>
 <script>
 const SRC='https://raw.githubusercontent.com/kwstudios-sweden/r3e-spectator-overlay/refs/heads/master/r3e-data.json';
@@ -98,7 +138,7 @@ let D=null,tab='cars',sortKey=null,sortDir=1,view=[],cols=[];
 const F={q:'',man:'',cls:'',car:'',trk:'',reg:'',cat:'',ser:''};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const TABS={cars:'Autos',tracks:'Strecken',classes:'Klassen',manufacturers:'Hersteller',series:'Rennserien',r3e:'R3E'};
+const TABS={cars:'Autos',tracks:'Strecken',classes:'Klassen',manufacturers:'Hersteller',series:'Rennserien',r3e:'R3E',dedi:'Dedi_Server'};
 
 const SERIES=[
   // Benelux
@@ -125,11 +165,10 @@ const SERIES=[
   {Serie:'FFSA Tourisme (TC France)',Region:'Frankreich',Kategorie:'GT & Tourenwagen',Fahrzeuge:'TCR, GT Light, Kompaktsportler',Strecken:'Nogaro, Dijon-Prenois, Magny-Cours, Circuit Paul Ricard, Lédenon, Val de Vienne',Hinweis:'Breite Tourenwagen-Serie direkt unterhalb der GT4',Link:'https://www.ffsatourisme.fr'},
   {Serie:'FFSA F4 (Championnat de France F4)',Region:'Frankreich',Kategorie:'Formelsport',Fahrzeuge:'Mygale M21-F4',Strecken:'Nogaro, Magny-Cours, Circuit Paul Ricard, Spa-Francorchamps, Dijon-Prenois, Lédenon',Hinweis:'Zentral von der FFSA Academy betreute Nachwuchsserie',Link:'https://www.ffsaacademy.org'},
   {Serie:'Alpine Elf Cup Series',Region:'Frankreich',Kategorie:'Markenpokal',Fahrzeuge:'Alpine A110 Cup',Strecken:'Nogaro, Dijon-Prenois, Magny-Cours, Circuit Paul Ricard, Spa-Francorchamps',Hinweis:'Nationaler Markenpokal im Rahmenprogramm der FFSA',Link:'https://www.alpineelfcupseries.com'},
-  {Serie:'Coupe de France des Circuits',Region:'Frankreich',Kategorie:'GT & Tourenwagen',Fahrzeuge:'Einsitzer, Prototypen, Tourenwagen, GT',Strecken:'Pau-Arnos, Croix-en-Ternois, Lédenon, Albi, Val de Vienne, Le Mans (Bugatti), Nogaro',Hinweis:'Traditionsreiche Clubsport- und Breitensport-Meisterschaft',Link:'https://www.ffsa.org'},
-
+  
   // Spanien & Portugal (Iberia)
   {Serie:'Iberian Supercars / CPV',Region:'Spanien & Portugal',Kategorie:'GT & Tourenwagen',Fahrzeuge:'GT4, GTC, Tourenwagen',Strecken:'Portimão (Algarve), Estoril, Jarama, Jerez, Valencia (Ricardo Tormo)',Hinweis:'Gemeinsame Königsklasse für Spanien und Portugal',Link:'https://www.gt4south.com/',_logo:'https://static.wixstatic.com/media/4103ea_d64f88ad1f6a4afb89a61f651c3ade86~mv2.png/v1/fill/w_192,h_101,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/SCE%20branco%20(1).png',_logoBg:'transparent'},
-  {Serie:'TCR Spain',Region:'Spanien & Portugal',Kategorie:'GT & Tourenwagen',Fahrzeuge:'TCR-Tourenwagen',Strecken:'Jarama, Valencia (Ricardo Tormo), Navarra, Barcelona-Catalunya, Circuit Paul Ricard',Hinweis:'Offizielle spanische Tourenwagen-Meisterschaft',Link:'https://spain.tcr-series.com/'},
+  {Serie:'TCR Spain',Region:'Spanien & Portugal',Kategorie:'GT & Tourenwagen',Fahrzeuge:'TCR-Tourenwagen',Strecken:'Jarama, Valencia (Ricardo Tormo), Navarra, Barcelona-Catalunya, Circuit Paul Ricard',Hinweis:'Offizielle spanische Tourenwagen-Meisterschaft',Link:'https://spain.tcr-series.com/?lang=en-GB'},
   {Serie:'Campeonato de España de Resistencia (GT-CER)',Region:'Spanien & Portugal',Kategorie:'Langstrecke',Fahrzeuge:'GT3, GT4, Cup-Porsche, Tourenwagen',Strecken:'Barcelona-Catalunya, Valencia (Ricardo Tormo), MotorLand Aragón, Jerez, Navarra',Hinweis:'Spanische Langstrecken-Meisterschaft',Link:'https://www.vlineorg.com',_logo:'https://images.hoobaweb.com/1462/pqimg-640-640/logo-header-gran.png'},
   {Serie:'F4 Spanish Championship',Region:'Spanien & Portugal',Kategorie:'Formelsport',Fahrzeuge:'Tatuus F4-T421',Strecken:'Valencia (Ricardo Tormo), Portimão (Algarve), MotorLand Aragón, Jarama, Jerez, Navarra, Barcelona-Catalunya',Hinweis:'Eine der teilnehmerstärksten F4-Serien weltweit',Link:'https://www.f4spain.org'},
 
@@ -265,6 +304,325 @@ function seriesDetail(r){
   const item=(t,v)=>v?`<div><div class="dl">${t}</div><div>${esc(v)}</div></div>`:'';
   return `<div class="dgrid">${item('Fahrzeuge',r.Fahrzeuge)}${item('Strecken',r.Strecken)}${item('Hinweis',r.Hinweis)}<div><div class="dl">Link</div><div><a href="${esc(r.Link)}" target="_blank" rel="noopener">${esc(label)}</a></div></div></div>`;
 }
+
+/* ---- Rennserien.csv: Serie -> R3E-Klassen-IDs (Spalten: Rennserie, ClassID1 … ClassID9) ---- */
+let SERCLS=new Map();
+const normS=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const serKeys=r=>[...new Set([normS(r.Serie),normS(String(r.Serie).replace(/\([^)]*\)/g,''))])];
+function parseCSV(text){
+  text=text.replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/)[0]||'';
+  const d=(first.split(';').length>first.split(',').length)?';':',';
+  const out=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}
+      else cur+=c;
+    }
+    else if(c==='"')q=true;
+    else if(c===d){row.push(cur);cur='';}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';out.push(row);row=[];}
+    else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);out.push(row);}
+  return out;
+}
+function findEntry(r){
+  const keys=serKeys(r);
+  for(const k of keys){const v=SERCLS.get(k);if(v)return v;}
+  for(const [ck,v] of SERCLS){
+    if(ck.length>=4&&keys.some(k=>k.startsWith(ck+' ')||ck.startsWith(k+' ')))return v;
+  }
+  return null;
+}
+function setSeriesCsv(text){
+  const rows=parseCSV(text).filter(r=>r.some(x=>String(x).trim()!==''));
+  SERCLS=new Map();
+  rows.slice(1).forEach(r=>{
+    const name=String(r[0]||'').trim();
+    const ids=r.slice(1).map(x=>String(x).trim()).filter(x=>/^\d+$/.test(x));
+    if(name)SERCLS.set(normS(name),{name,ids});
+  });
+  const used=new Set(SERIES.map(findEntry).filter(Boolean));
+  const miss=[...SERCLS.values()].filter(v=>!used.has(v)).map(v=>v.name);
+  const el=$('serstatus');
+  el.textContent='Rennserien.csv: '+used.size+' Serien zugeordnet'+(miss.length?' · nicht in der Liste: '+miss.join(', '):'');
+  el.title=el.textContent;
+  render();
+}
+async function loadSeriesCsv(){
+  for(const n of ['Rennserien.csv','Rennserien.CSV','rennserien.csv']){
+    try{const r=await fetch(n,{cache:'no-store'});if(r.ok){setSeriesCsv(await r.text());return;}}catch(e){}
+  }
+  $('serstatus').textContent='Rennserien.csv nicht gefunden – über den Button wählen.';
+}
+function seriesClassLogos(r){
+  const v=findEntry(r);
+  if(!v||!v.ids.length)return '';
+  const cards=v.ids.map(id=>{
+    const k=D&&D.classes?D.classes[id]:null;
+    const name=k?k.Name:'Klasse '+id;
+    return `
+      <div class="livery-card">
+        <div class="livery-img-wrap pad">
+          <img src="https://game.raceroom.com/store/image_redirect?id=${esc(id)}" alt="${esc(name)}" loading="lazy" onerror="this.style.visibility='hidden'">
+        </div>
+        <div class="livery-meta">
+          <div class="livery-title" title="${esc(name)}">${esc(name)}</div>
+          <div class="livery-sub">ID ${esc(id)}</div>
+        </div>
+      </div>`;
+  }).join('');
+  return `<div class="livery-gallery"><h2>Klassen in RaceRoom (${v.ids.length})</h2><div class="livery-grid">${cards}</div></div>`;
+}
+
+
+/* ---- Dedi_Server: Fahrzeuge/Strecken aus den R3E-Daten wählen und als Server-JSON speichern ---- */
+const SESSION_KEYS=['Qualify','Practice','Race1','Race2','Race3'];
+const DEDI_DEFAULT=()=>({
+  BackupTime:0,
+  GameSettings:[{
+    Id:0,Name:'Mein Server',Password:'',Experience:0,
+    DriveAssistPreset:3,DriveAssistTransmission:-1,DriveAssistEsp:-1,DriveAssistSteer:-1,DriveAssistBrake:-1,DriveAssistTractionControl:-1,DriveAssistRaceline:-1,DriveAssistAutopit:-1,
+    TrackLayouts:[],Cars:[],Liveries:[],
+    MaxNumOfPlayers:20,FuelUsage:1,TireWear:1,Damage:2,RaceFinishDuration:100,FlagRules:3,CutRules:1,StateReportInterval:3000,CompressionLevel:3,WreckerPrevention:1,NonReadyPitlaneStartDelay:15,StayInPracticeSessionIfEmpty:1,AllowPlayersJoinInQualifying:1,StartingGridFromLeaderboards:1,CheckeredAfterTime:120,MaxPing:250,MaxIncidentPoints:40,ScheduleZone:'Europe/Berlin',ScheduleOffset:0,PreventFalseStart:1
+  }],
+  Motds:[],Bans:[],Weights:[],Positions:[],PowerRestrictions:[],SpectatorWhitelist:[]
+});
+let SRV=DEDI_DEFAULT(),SI=0,SRV_FILE='',LAYIDX=null;
+const DD={carQ:'',carCls:'',trkQ:'',msg:'',err:false};
+const SESS_DEFAULT=()=>({Qualify:{Duration:10,Laps:0,TimeOfDay:2,SessionType:1},Practice:{Duration:10,Laps:0,TimeOfDay:2,SessionType:1},Race1:{Duration:15,Laps:0,TimeOfDay:2,SessionType:1},Race2:{Duration:0,Laps:0,TimeOfDay:2,SessionType:1},Race3:{Duration:0,Laps:0,TimeOfDay:2,SessionType:1}});
+const clone=o=>JSON.parse(JSON.stringify(o));
+const gs=()=>{
+  if(!Array.isArray(SRV.GameSettings)||!SRV.GameSettings.length)SRV.GameSettings=DEDI_DEFAULT().GameSettings;
+  if(SI>=SRV.GameSettings.length)SI=0;
+  const g=SRV.GameSettings[SI];
+  ['TrackLayouts','Cars','Liveries'].forEach(k=>{if(!Array.isArray(g[k]))g[k]=[];});
+  return g;
+};
+function layIdx(){
+  if(!LAYIDX){
+    LAYIDX=new Map();
+    if(D)Object.values(D.tracks).forEach(t=>(t.layouts||[]).forEach(l=>LAYIDX.set(String(l.Id),{t,l})));
+  }
+  return LAYIDX;
+}
+const liveryIds=c=>(c&&c.liveries?c.liveries:[]).map(l=>typeof l==='object'&&l!==null?(l.Id??l.id):l).filter(x=>x!=null&&x!=='').map(Number);
+function ddSetCars(ids,on){
+  const g=gs();
+  const cars=new Set(g.Cars),liv=new Set(g.Liveries);
+  ids.forEach(raw=>{
+    const id=Number(raw),lv=liveryIds(D&&D.cars?D.cars[id]:null);
+    if(on){cars.add(id);lv.forEach(x=>liv.add(x));}
+    else{cars.delete(id);lv.forEach(x=>liv.delete(x));}
+  });
+  g.Cars=[...cars];
+  g.Liveries=[...liv];
+}
+function ddVisibleCars(){
+  if(!D)return[];
+  const q=DD.carQ.toLowerCase();
+  return Object.values(D.cars).filter(c=>(!DD.carCls||String(c.Class)===DD.carCls)&&(!q||(c.Name+' '+clsName(c.Class)+' '+manName(c.CarManufacturer)).toLowerCase().includes(q)))
+    .sort((a,b)=>String(a.Name).localeCompare(String(b.Name),'de',{numeric:true}));
+}
+function ddBuildJSON(){
+  const b=clone(SRV);
+  b.BackupTime=Math.floor(Date.now()/1000);
+  return JSON.stringify(b,null,2);
+}
+function ddMsg(t,err){DD.msg=t||'';DD.err=!!err;const el=$('dd-msg');if(el){el.textContent=DD.msg;el.classList.toggle('err',DD.err);}}
+function ddLoad(text,name){
+  let o;
+  try{o=JSON.parse(text);}catch(e){ddMsg('Datei ist kein gültiges JSON.',true);return;}
+  if(!o||!Array.isArray(o.GameSettings)){ddMsg('Das ist keine Dedi-Server-Datei (GameSettings fehlt).',true);return;}
+  SRV=o;SI=0;SRV_FILE=name||'';
+  gs();
+  renderDedi();
+  ddMsg('Geladen: '+(name||'Datei')+' – '+o.GameSettings.length+' Server.');
+}
+function ddSettingsHTML(g){
+  const skip=['TrackLayouts','Cars','Liveries'];
+  const keys=Object.keys(g).filter(k=>!skip.includes(k)&&(typeof g[k]!=='object'||g[k]===null));
+  return '<div class="dd-grid">'+keys.map(k=>{
+    const v=g[k];
+    if(typeof v==='boolean')return `<label class="dd-f"><span>${esc(k)}</span><input type="checkbox" data-set="${esc(k)}"${v?' checked':''}></label>`;
+    const t=typeof v==='number'?'number':'text';
+    return `<label class="dd-f"><span>${esc(k)}</span><input type="${t}" data-set="${esc(k)}" value="${esc(v===null?'':v)}"${t==='number'?' step="any"':''}></label>`;
+  }).join('')+'</div>'
+  +`<div class="dd-row"><input type="text" id="dd-newk" placeholder="Neue Einstellung (Name)"><input type="text" id="dd-newv" placeholder="Wert"><button class="btn" data-act="set-add">Einstellung hinzufügen</button></div>`;
+}
+function ddTracksHTML(g){
+  const idx=layIdx();
+  if(!g.TrackLayouts.length)return '<div class="info">Noch keine Strecken gewählt.</div>';
+  return g.TrackLayouts.map((tl,i)=>{
+    const m=idx.get(String(tl.LayoutId));
+    const name=m?`${m.t.Name} – ${m.l.Name}`:`Layout ${tl.LayoutId}`;
+    const keys=[...SESSION_KEYS.filter(k=>tl.Sessions&&tl.Sessions[k]),...Object.keys(tl.Sessions||{}).filter(k=>!SESSION_KEYS.includes(k))];
+    const fields=[...new Set(keys.flatMap(k=>Object.keys(tl.Sessions[k])))];
+    const sess=keys.length?`<table class="dd-sess"><thead><tr><th>Session</th>${fields.map(f=>`<th>${esc(f)}</th>`).join('')}</tr></thead><tbody>`
+      +keys.map(k=>`<tr><td>${esc(k)}</td>${fields.map(f=>`<td><input type="number" step="any" data-sess="${i}|${esc(k)}|${esc(f)}" value="${esc(tl.Sessions[k][f]??'')}"></td>`).join('')}</tr>`).join('')
+      +`</tbody></table><div class="dd-row" style="margin:0 10px 10px"><button class="btn" data-act="apply-all" data-i="${i}">Sessions dieser Strecke auf alle Strecken übernehmen</button></div>`:'';
+    return `<details class="dd-trk"><summary>
+      ${m?`<img src="${esc(IMG(m.l.Id))}" alt="" loading="lazy">`:'<span style="width:48px"></span>'}
+      <span class="nm"><strong>${esc(name)}</strong><small>LayoutId ${esc(tl.LayoutId)} · EventPackId ${esc(tl.EventPackId??0)} · Reihenfolge ${i+1}</small></span>
+      <button class="btn" data-act="up-trk" data-i="${i}" title="nach oben">↑</button>
+      <button class="btn" data-act="down-trk" data-i="${i}" title="nach unten">↓</button>
+      <button class="btn" data-act="rm-trk" data-i="${i}" title="entfernen">✕</button>
+    </summary>${sess}</details>`;
+  }).join('');
+}
+function ddTrkOptions(){
+  const q=DD.trkQ.toLowerCase();
+  const list=[...layIdx().values()].map(({t,l})=>({id:l.Id,label:`${t.Name} – ${l.Name}`}))
+    .filter(x=>!q||x.label.toLowerCase().includes(q)).sort((a,b)=>a.label.localeCompare(b.label,'de',{numeric:true}));
+  return list.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} (${esc(x.id)})</option>`).join('')||'<option disabled>keine Treffer</option>';
+}
+function ddFillTrk(){const el=$('dd-trksel');if(el)el.innerHTML=ddTrkOptions();}
+function ddChips(g){
+  if(!g.Cars.length)return '<div class="info">Noch keine Fahrzeuge gewählt.</div>';
+  return g.Cars.map(id=>{
+    const c=D&&D.cars?D.cars[id]:null;
+    const img=c?carImg(c):'';
+    return `<span class="chip">${img?`<img src="${esc(img)}" alt="" loading="lazy">`:''}${esc(c?c.Name:'Auto '+id)}<button data-act="rm-car" data-id="${esc(id)}" title="entfernen">✕</button></span>`;
+  }).join('');
+}
+function ddCountText(g){return `Fahrzeuge (${g.Cars.length}) · Liveries (${g.Liveries.length})`;}
+function ddRefreshCars(){
+  const g=gs();
+  const ch=$('dd-chips');if(ch)ch.innerHTML=ddChips(g);
+  const h=$('dd-carhead');if(h)h.textContent=ddCountText(g);
+}
+function ddFillCars(){
+  const el=$('dd-carlist');if(!el)return;
+  const g=gs(),sel=new Set(g.Cars);
+  const list=ddVisibleCars();
+  el.innerHTML=list.map(c=>`<label class="dd-car"><input type="checkbox" data-car="${esc(c.Id)}"${sel.has(Number(c.Id))?' checked':''}><span>${esc(c.Name)}</span><small>${esc(clsName(c.Class))} · ${esc(c.Id)}</small></label>`).join('')||'<div class="info" style="padding:10px">Keine Treffer.</div>';
+  const n=$('dd-carcount');if(n)n.textContent=list.length+' sichtbar';
+}
+function renderDedi(){
+  const g=gs();
+  const el=$('dedi');
+  const classes=D?Object.values(D.classes).filter(k=>Object.values(D.cars).some(c=>c.Class==k.Id)).sort((a,b)=>String(a.Name).localeCompare(String(b.Name),'de',{numeric:true})):[];
+  el.innerHTML=`
+    <div class="dd-bar">
+      <label class="btn">Server-JSON laden<input type="file" accept=".json,application/json" hidden data-load></label>
+      <button class="btn" data-act="new">Neue Vorlage</button>
+      <select data-srv>${SRV.GameSettings.map((x,i)=>`<option value="${i}"${i===SI?' selected':''}>${esc((x.Name||'(ohne Name)')+' · '+x.Id)}</option>`).join('')}</select>
+      <button class="btn" data-act="srv-add">Server duplizieren</button>
+      <button class="btn primary" data-act="save">JSON speichern</button>
+    </div>
+    <div class="dd-msg" id="dd-msg">${esc(DD.msg)}</div>
+    ${D?'':'<div class="info">Die R3E-Daten sind noch nicht geladen – Auswahl von Strecken und Fahrzeugen geht erst nach dem Laden (online oder über „JSON-Datei wählen“).</div>'}
+    <div class="dd-sec"><h2>Einstellungen – ${esc(g.Name||'')}</h2>${ddSettingsHTML(g)}</div>
+    <div class="dd-sec"><h2>Strecken (${g.TrackLayouts.length})</h2>
+      <div id="dd-tracks">${ddTracksHTML(g)}</div>
+      <h3>Strecke hinzufügen</h3>
+      <div class="dd-row"><input type="search" id="dd-trkq" placeholder="Strecke suchen …" value="${esc(DD.trkQ)}"></div>
+      <div class="dd-row"><select id="dd-trksel" size="7">${D?ddTrkOptions():''}</select></div>
+      <div class="dd-row"><button class="btn" data-act="add-trk">Strecke hinzufügen</button><span class="info">Doppelklick auf eine Zeile fügt sie ebenfalls hinzu. Neue Strecken übernehmen die Sessions der letzten Strecke.</span></div>
+    </div>
+    <div class="dd-sec"><h2 id="dd-carhead">${esc(ddCountText(g))}</h2>
+      <div class="dd-chips" id="dd-chips">${ddChips(g)}</div>
+      <div class="dd-row">
+        <select id="dd-clsel"><option value="">Alle Klassen</option>${classes.map(k=>`<option value="${esc(k.Id)}"${String(k.Id)===DD.carCls?' selected':''}>${esc(k.Name)}</option>`).join('')}</select>
+        <input type="search" id="dd-carq" placeholder="Fahrzeug suchen …" value="${esc(DD.carQ)}">
+        <button class="btn" data-act="cars-on">Sichtbare auswählen</button>
+        <button class="btn" data-act="cars-off">Sichtbare abwählen</button>
+        <button class="btn" data-act="liv-regen" title="Alle Liveries der gewählten Fahrzeuge neu eintragen">Liveries neu erzeugen</button>
+        <span class="info" id="dd-carcount"></span>
+      </div>
+      <div class="dd-carlist" id="dd-carlist"></div>
+    </div>`;
+  ddFillCars();
+}
+function ddAct(act,b){
+  const g=gs(),i=Number(b.dataset.i);
+  if(act==='new'){SRV=DEDI_DEFAULT();SI=0;SRV_FILE='';ddMsg('Neue Vorlage angelegt.');renderDedi();return;}
+  if(act==='save'){
+    const base=SRV_FILE?SRV_FILE.replace(/\.json$/i,'')+'_neu':'dedi-server';
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([ddBuildJSON()],{type:'application/json'}));
+    a.download=base+'.json';a.click();
+    ddMsg('Gespeichert als '+base+'.json');return;
+  }
+  if(act==='srv-add'){
+    const c=clone(g);c.Name=(c.Name||'Server')+' Kopie';c.Id=0;
+    SRV.GameSettings.push(c);SI=SRV.GameSettings.length-1;
+    ddMsg('Server dupliziert – bitte die Id (Server-ID von RaceRoom) anpassen.');renderDedi();return;
+  }
+  if(act==='set-add'){
+    const k=($('dd-newk').value||'').trim(),raw=$('dd-newv').value;
+    if(!k){ddMsg('Bitte einen Namen für die Einstellung angeben.',true);return;}
+    let v=raw;
+    if(raw.trim()!==''&&!isNaN(Number(raw)))v=Number(raw);
+    else if(raw==='true'||raw==='false')v=raw==='true';
+    g[k]=v;ddMsg('Einstellung „'+k+'“ gesetzt.');renderDedi();return;
+  }
+  if(act==='rm-trk'){g.TrackLayouts.splice(i,1);renderDedi();return;}
+  if(act==='up-trk'&&i>0){[g.TrackLayouts[i-1],g.TrackLayouts[i]]=[g.TrackLayouts[i],g.TrackLayouts[i-1]];renderDedi();return;}
+  if(act==='down-trk'&&i<g.TrackLayouts.length-1){[g.TrackLayouts[i+1],g.TrackLayouts[i]]=[g.TrackLayouts[i],g.TrackLayouts[i+1]];renderDedi();return;}
+  if(act==='apply-all'){
+    const src=g.TrackLayouts[i];
+    if(src&&src.Sessions)g.TrackLayouts.forEach(t=>{t.Sessions=clone(src.Sessions);});
+    ddMsg('Sessions auf alle Strecken übernommen.');renderDedi();return;
+  }
+  if(act==='add-trk'){
+    const sel=$('dd-trksel'),v=sel&&sel.value;
+    if(!v){ddMsg('Bitte zuerst eine Strecke in der Liste markieren.',true);return;}
+    const last=g.TrackLayouts[g.TrackLayouts.length-1];
+    g.TrackLayouts.push({LayoutId:Number(v),EventPackId:0,Sessions:last&&last.Sessions?clone(last.Sessions):SESS_DEFAULT()});
+    ddMsg('Strecke hinzugefügt.');renderDedi();return;
+  }
+  if(act==='rm-car'){ddSetCars([b.dataset.id],false);ddRefreshCars();ddFillCars();return;}
+  if(act==='cars-on'||act==='cars-off'){
+    ddSetCars(ddVisibleCars().map(c=>c.Id),act==='cars-on');ddRefreshCars();ddFillCars();return;
+  }
+  if(act==='liv-regen'){
+    const liv=new Set();
+    g.Cars.forEach(id=>liveryIds(D&&D.cars?D.cars[id]:null).forEach(x=>liv.add(x)));
+    g.Liveries=[...liv];ddMsg('Liveries neu erzeugt: '+g.Liveries.length+'.');ddRefreshCars();return;
+  }
+}
+(function ddInit(){
+  const el=$('dedi');
+  el.onclick=e=>{
+    const b=e.target.closest('[data-act]');
+    if(!b)return;
+    e.preventDefault();
+    ddAct(b.dataset.act,b);
+  };
+  el.ondblclick=e=>{if(e.target.closest('#dd-trksel'))ddAct('add-trk',e.target);};
+  el.oninput=e=>{
+    const t=e.target;
+    if(t.id==='dd-trkq'){DD.trkQ=t.value;ddFillTrk();}
+    else if(t.id==='dd-carq'){DD.carQ=t.value;ddFillCars();}
+  };
+  el.onchange=e=>{
+    const t=e.target,g=gs();
+    if(t.matches('[data-load]')){
+      const f=t.files[0];if(!f)return;
+      const r=new FileReader();r.onload=()=>ddLoad(String(r.result),f.name);r.readAsText(f);t.value='';return;
+    }
+    if(t.matches('[data-srv]')){SI=Number(t.value)||0;renderDedi();return;}
+    if(t.id==='dd-clsel'){DD.carCls=t.value;ddFillCars();return;}
+    if(t.matches('[data-set]')){
+      const k=t.dataset.set;
+      if(t.type==='checkbox')g[k]=t.checked;
+      else if(typeof g[k]==='number'){const n=Number(t.value);g[k]=isNaN(n)?0:n;}
+      else g[k]=t.value;
+      return;
+    }
+    if(t.matches('[data-sess]')){
+      const [i,k,f]=t.dataset.sess.split('|');
+      const tl=g.TrackLayouts[Number(i)];
+      if(tl&&tl.Sessions&&tl.Sessions[k]){const n=Number(t.value);tl.Sessions[k][f]=isNaN(n)?0:n;}
+      return;
+    }
+    if(t.matches('[data-car]')){ddSetCars([t.dataset.car],t.checked);ddRefreshCars();return;}
+  };
+})();
+
 function initTabs(){
   $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}">${v}</button>`).join('');
   $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;sortKey=null;Object.keys(F).forEach(k=>F[k]='');render();}};
@@ -273,6 +631,7 @@ function initTabs(){
 async function load(){
   initTabs();
   render();
+  loadSeriesCsv();
   try{const r=await fetch(SRC);if(!r.ok)throw 0;start(await r.json());}
   catch(e){$('status').textContent='Online-Laden nicht möglich – bitte r3e-data.json über den Button wählen (Rennserien & R3E sind verfügbar).';}
 }
@@ -281,8 +640,13 @@ $('file').onchange=e=>{
   const r=new FileReader();r.onload=()=>{try{start(JSON.parse(r.result))}catch(x){$('status').textContent='Datei ungültig.'}};
   r.readAsText(f);
 };
+$('csvfile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>setSeriesCsv(String(r.result));
+  r.readAsText(f);
+};
 function start(d){
-  D=d;
+  D=d;LAYIDX=null;
   $('status').textContent=Object.keys(D.cars).length+' Autos · '+Object.keys(D.tracks).length+' Strecken · '+Object.keys(D.classes).length+' Klassen · '+Object.keys(D.manufacturers).length+' Hersteller · '+SERIES.length+' Rennserien';
   render();
 }
@@ -431,6 +795,8 @@ function buildFilters(all){
 }
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  document.body.classList.toggle('dedi-mode',tab==='dedi');
+  if(tab==='dedi'){renderDedi();return;}
   const all=rows();
   buildFilters(all);
   $('filters').oninput=e=>{
@@ -610,6 +976,7 @@ function draw(all){
         <h2>${esc(r.Serie)}</h2>
         <div class="sdetail-box">${seriesDetail(r)}</div>
       </div>
+      ${seriesClassLogos(r)}
     `;
   } else if(tab==='manufacturers' && view.length===1 && view[0]._classes && view[0]._classes.length){
     const m = view[0];
